@@ -34,13 +34,15 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid currentColo
 button:hover{background:var(--ink);color:var(--bg)}
 button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 button[disabled]{opacity:.4;pointer-events:none}
-.end{margin-left:auto;display:flex;gap:10px}
+.end{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px 10px}.pick{display:flex;flex-wrap:wrap;gap:8px 14px}
+select{font:inherit;color:inherit;background:var(--bg);border:1.5px solid currentColor;border-radius:4px;min-height:44px;padding:0 8px;margin-left:4px}select:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 #deck{position:fixed;right:20px;bottom:96px;width:300px;background:var(--ink);color:var(--bg);z-index:3}
 #deck>div:first-child,#deck iframe{display:block;width:300px;height:200px;border:0}
 #deck>div:last-child{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;font-size:16px;line-height:1.2}
 #deck span{flex:1}#deck button:hover{background:var(--bg);color:var(--ink)}
 [hidden]{display:none!important}
-@media(max-width:700px){:root{--size:34px;--row:150px;--pad:60px}#text,#mirror{padding-right:16px}footer{padding:8px 16px 14px}button{padding:0 12px}.end{margin-left:0}#deck{right:12px;bottom:190px;width:230px}#deck>div:first-child,#deck iframe{width:230px;height:200px}}
+#tries{display:flex;flex-wrap:wrap;gap:8px 10px;flex:1 1 100%}#tools{display:flex;flex-wrap:wrap;gap:8px 14px;flex:1 1 100%;align-items:center}
+@media(max-width:700px){#tries,#tools,#tools .pick,#tools .end{flex-wrap:nowrap}#tries,#tools{overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;flex-basis:calc(100% + 32px)}#tries>*,#tools>*,#tools button,#tools label{flex:none;white-space:nowrap}footer p{font-size:15px}:root{--size:34px;--row:150px;--pad:60px}#text,#mirror{padding-right:16px}footer{padding:8px 16px 14px}button{padding:0 12px}.end{margin-left:0}#deck{right:12px;bottom:190px;width:230px}#deck>div:first-child,#deck iframe{width:230px;height:200px}}
 @media(prefers-reduced-motion:reduce){body{transition:none}}
 </style>
 </head>
@@ -52,11 +54,12 @@ button[disabled]{opacity:.4;pointer-events:none}
 </main>
 <footer>
   <p id="say" aria-live="polite">It gets a movie score. Your words never leave this page. Song words load YouTube.</p>
-  <div id="tries" style="display:contents"></div>
-  <div class="end"><button id="again" disabled>Play it back</button><button id="mute" aria-pressed="false">Mute</button></div>
+  <div id="tries"></div>
+  <div id="tools"><div class="pick"><label>Key <select id="key"></select></label><label>Scale <select id="scale"></select></label></div>
+  <div class="end"><button id="again" disabled>Play it back</button><button id="add">Add your sounds</button><button id="mute" aria-pressed="false">Mute</button></div><input id="files" type="file" accept="audio/*" multiple hidden aria-label="Choose sound files"></div>
 </footer>
 <aside id="deck" hidden aria-label="Song"><div id="yt"></div><div><span id="song"></span><button id="stop">Stop</button></div></aside>
-<script src="weights.js"></script><script src="mood.js"></script><script src="samples.js"></script><script src="engine.js"></script>
+<script src="weights.js"></script><script src="mood.js"></script><script src="samples.js"></script><script src="triggers.js"></script><script src="engine.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), box = $('text'), mirror = $('mirror'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -65,15 +68,21 @@ const LOOK = {
   romance: ['#f7a3bb', '#4b0626', 'Amoroso'], sad: ['#3c6aa3', '#eef5ff', 'Lacrimoso'], panic: ['#e4f222', '#101400', 'Agitato'], playful: ['#79dcc6', '#07332c', 'Scherzando'],
   xmas: ['#0c5a3a', '#fff6e6', 'Festivo'], newyear: ['#131a4d', '#ffd766', 'Brindisi'],
 };
-const FX = [['bruh', /\bbruh+\b/gi], ['boom', /\b(boom|explo\w*|bomb)\b/gi], ['fail', /\b(fail(ed)?|womp|rip|oof)\b/gi], ['cash', /\b(money|paid|payday|rich|cash|raise)\b/gi], ['scratch', /\b(wait what|hold on|excuse me|hold up)\b/gi], ['crickets', /\b(awkward|crickets|no reply)\b/gi], ['rimshot', /\b(lol|lmao|jk|haha\w*|get it)\b/gi], ['ding', /\b(idea|eureka|aha|solved)\b/gi], ['horn', /\b(let'?s go+|hype|lit|w{3,})\b/gi], ['fart', /\bfart\w*\b/gi], ['knock', /\b(knock knock|who'?s there)\b/gi]];
-const SONGS = [['Runaway', 'Kanye West', 'Bm5iA4Zupek', /\brunaway\b/gi], ['Dancing Queen', 'ABBA', 'xFrGuyw1V8s', /\b(abba|dancing queen)\b/gi], ['Mamma Mia', 'ABBA', 'unfzfe8f9NI', /\bmamma mia\b/gi], ['Thriller', 'Michael Jackson', 'sOnqjkJTMaA', /\bthriller\b/gi], ['Never Gonna Give You Up', 'Rick Astley', 'dQw4w9WgXcQ', /\bnever gonna\b/gi], ['Hello', 'Adele', 'YQHsXMglC9A', /\badele\b/gi], ['All Star', 'Smash Mouth', 'L_jWHffIx5E', /\b(shrek|all star)\b/gi], ['Mr. Brightside', 'The Killers', 'gGdGFtwCNBE', /\bbrightside\b/gi], ['Take On Me', 'a-ha', 'djV11Xbc914', /\btake on me\b/gi], ['Toxic', 'Britney Spears', 'LOZuxwVk7TU', /\btoxic\b/gi], ['Eye of the Tiger', 'Survivor', 'btPJPFnesV4', /\beye of the tiger\b/gi], ['The Final Countdown', 'Europe', '9jK-NcRmVcw', /\bcountdown\b/gi], ['Bohemian Rhapsody', 'Queen', 'fJ9rUzIMcZQ', /\bbohemian\b/gi]];
-
-let ac, E, val = '', notes = [], mood = 'neutral', lastKey = 0, pause, idle, quiet, muted = false, log = [], t0 = 0, robot = 0, shake = 0, beat = 0, counts = {}, prev = 5;
+let ac, E, val = '', notes = [], mood = 'neutral', lastKey = 0, pause, idle, quiet, muted = false, log = [], t0 = 0, robot = 0, shake = 0, beat = 0, fired = -1, lastFx = -9, lastSound = '', prev = 5;
 const HOLIDAY = [['newyear', /\b(new year'?s?|auld lang syne|nye|resolutions?|2027)\b/i], ['xmas', /\b(christmas|xmas|santa|merry|jingle|ho ho ho|reindeer|snowman|mistletoe)\b/i]];
+// Visitors' own clips stay in their browser. The file name is the trigger word.
+const mine = new Map(), store = () => new Promise((ok, no) => { const q = indexedDB.open('overscored', 1); q.onupgradeneeded = () => q.result.createObjectStore('sounds'); q.onsuccess = () => ok(q.result); q.onerror = no; });
+const keep = (file, data) => { const n = Triggers.add(file); if (!n.length) return n; mine.set('my:' + n[0], data); E?.add('my:' + n[0], data.slice(0)).catch(() => {}); return n; };
+(async () => { try { const db = await store(), s = db.transaction('sounds').objectStore('sounds'), c = s.openCursor(); c.onsuccess = () => { const r = c.result; if (r) { keep(r.key, r.value); r.continue(); } }; } catch {} })();
+async function addFiles(list) {
+  const got = [], bad = [];
+  for (const f of list) { if (f.size > 3e6) { bad.push(f.name); continue; } const data = await f.arrayBuffer(); try { await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data.slice(0)); } catch { bad.push(f.name); continue; } const n = keep(f.name, data); if (!n.length) { bad.push(f.name); continue; } got.push(n[0]); try { (await store()).transaction('sounds', 'readwrite').objectStore('sounds').put(data, f.name); } catch {} }
+  $('say').textContent = (got.length ? `Added. Type “${got.slice(0, 4).join('”, “')}”${got.length > 4 ? ` or ${got.length - 4} more` : ''}.` : '') + (bad.length ? ` Couldn’t use ${bad.slice(0, 3).join(', ')}: use audio files under 3 MB.` : '');
+}
 const now = () => ac ? ac.currentTime + .01 : 0;
 const terminal = s => /[.!?…]["')\]]*\s*$/.test(s) && !/\.\.\.\s*$/.test(s);
 function wake() {
-  if (!ac) { try { ac = new (window.AudioContext || webkitAudioContext)(); E = Score.Engine(ac, ac.destination); E.load(window.SAMPLES); if (muted) E.mute(true, 0); setInterval(() => E.run(ac.currentTime, ac.currentTime + .16), 40); } catch { return; } }
+  if (!ac) { try { ac = new (window.AudioContext || webkitAudioContext)(); E = Score.Engine(ac, ac.destination); pickKey(); E.load(window.SAMPLES); for (const [k, b] of mine) E.add(k, b.slice(0)).catch(() => {}); if (muted) E.mute(true, 0); setInterval(() => E.run(ac.currentTime, ac.currentTime + .16), 40); } catch { return; } }
   if (ac.state !== 'running') ac.resume();
 }
 function setMood(k, at) {
@@ -88,11 +97,20 @@ function feel(settled) {
   const h = HOLIDAY.find(x => x[1].test(s)), [k, p] = h ? [h[0], 1] : Mood.best(Mood.read(window.MOOD_MODEL, s)); if (p < .5 || k === mood) return; if (h) beat = 0;
   let i = m.index + m[0].trimEnd().length - 1; while (i > m.index && /\S/.test(val[i - 1])) i--; setMood(k, i);
 }
+// Looks at the words just finished, never at a half-typed one. Each spot in the text fires once.
 function triggers(settled, silent) {
-  const s = settled ? val : val.replace(/[\w']+$/, ''); let song;
-  for (const [k, re] of FX) { const n = (s.match(re) || []).length; if (n > (counts[k] || 0) && !silent && ac) E.sfx(k, now()); if (n || settled || s.length < (counts._ || 0)) counts[k] = n; }
-  for (const x of SONGS) { const n = (s.match(x[3]) || []).length; if (n > (counts[x[2]] || 0)) song = x; if (deck.on === x && !(val.match(x[3]) || []).length) deck.stop(); counts[x[2]] = n; }
-  counts._ = s.length; if (song && !silent) deck.play(song);
+  if (deck.on && !deck.on.words.some(w => ` ${Triggers.clean(val)} `.includes(` ${w} `))) deck.stop();
+  if (val.length < fired) fired = -1;
+  const s = val.slice(0, box.selectionStart ?? val.length); if (silent || (!settled && /[\p{L}\p{N}'’]$/u.test(s))) return;
+  const end = s.replace(/[^\p{L}\p{N}]+$/u, '').length; if (!end || end === fired) return;
+  const hit = Triggers.find(s.slice(0, end)); if (!hit) return; fired = end;
+  if (hit.song) return deck.play(hit.song);
+  if (Triggers.HUSH.test(val.slice(-300))) return;
+  if (hit.sound === 'bleep' && mood === 'neutral') setMood('anger', end - 1);
+  if (!ac || (now() - lastFx < .45 && !hit.phrase.includes(' '))) return; // a longer phrase may finish right after its first word fired
+   lastFx = now(); lastSound = hit.sound;
+  if (!hit.sound.startsWith('clip:') || E.has(hit.sound)) return E.sfx(hit.sound, now());
+  const at = now(); fetch(`sounds/${hit.sound.slice(5)}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(d => E.add(hit.sound, d)).then(() => { if (now() - at < 1.5) E.sfx(hit.sound, now()); }).catch(() => {});
 }
 function change() {
   const v = box.value; if (v === val) return; wake(); const t = now();
@@ -125,15 +143,24 @@ function change() {
 /* songs: YouTube's own player, loaded only when a song word is typed */
 const deck = { on: null, player: null, ready: null,
   play(x) {
-    this.on = x; $('song').textContent = `${x[0]}, ${x[1]}`; $('deck').hidden = false; E?.duck(true, now()); $('say').textContent = `Loading ${x[0]}. YouTube may play an ad first.`;
+    this.on = x; $('song').textContent = `${x.title}, ${x.artist}`; $('deck').hidden = false; E?.duck(true, now()); $('say').textContent = `Loading ${x.title}. YouTube may play an ad first.`;
     this.ready = this.ready || new Promise((ok, no) => { window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = no; document.head.append(s); setTimeout(no, 7000); });
-    this.ready.then(() => { if (this.on !== x) return; if (this.player?.loadVideoById) this.player.loadVideoById(x[2]);
-      else this.player = new YT.Player('yt', { width: 300, height: 200, videoId: x[2], playerVars: { autoplay: 1, playsinline: 1 }, events: { onReady: e => { e.target.setVolume(muted ? 0 : 70); e.target.loadVideoById(this.on ? this.on[2] : x[2]); }, onError: () => this.fail(x), onStateChange: e => { if (e.data === 1 && this.on) $('say').textContent = `Playing ${this.on[0]}. Type another song to switch.`; if (e.data === 0) this.stop(); } } }); }, () => { this.ready = null; this.fail(x); });
+    this.ready.then(() => { if (this.on !== x) return; if (this.player?.loadVideoById) this.player.loadVideoById(x.id);
+      else this.player = new YT.Player('yt', { width: 300, height: 200, videoId: x.id, playerVars: { autoplay: 1, playsinline: 1 }, events: { onReady: e => { e.target.setVolume(muted ? 0 : 70); e.target.loadVideoById(this.on ? this.on.id : x.id); }, onError: () => this.fail(x), onStateChange: e => { if (e.data === 1 && this.on) $('say').textContent = `Playing ${this.on.title}. Type another song to switch.`; if (e.data === 0) this.stop(); } } }); }, () => { this.ready = null; this.fail(x); });
   },
-  fail(x) { if (this.on !== x) return; this.stop(); $('say').textContent = `“${x[0]}” can’t play here. Songs need YouTube, which this page isn’t allowed to load.`; },
+  fail(x) { if (this.on !== x) return; this.stop(); $('say').textContent = `“${x.title}” can’t play here. Songs need YouTube, which this page isn’t allowed to load.`; },
   stop() { if (!this.on) return; this.on = null; this.player?.stopVideo?.(); $('deck').hidden = true; E?.duck(false, now()); $('say').textContent = 'Back to your own score.'; },
 };
+const KEYS = ['G♯', 'A', 'B♭', 'B', 'C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G']; // D sits at 6, so nothing moves more than half an octave
+$('key').innerHTML = [4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3].map(i => `<option value="${i - 6}">${KEYS[i]}</option>`).join('');
+$('scale').innerHTML = '<option value="">follow the mood</option>' + Object.keys(Score.SCALES).map(s => `<option>${s}</option>`).join('');
+function pickKey() { E?.setKey(+$('key').value, $('scale').value); }
+$('key').value = '0'; try { const [k, s] = JSON.parse(localStorage.overscored); $('key').value = k; $('scale').value = s; } catch {}
+for (const id of ['key', 'scale']) $(id).onchange = () => { pickKey(); try { localStorage.overscored = JSON.stringify([$('key').value, $('scale').value]); } catch {} box.focus({ preventScroll: true }); };
 $('stop').onclick = () => deck.stop();
+$('add').onclick = () => { $('say').textContent = 'Name each file after the word that should play it, like “vine boom.mp3”.'; $('files').click(); };
+$('files').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { if (e.dataTransfer?.files.length) { e.preventDefault(); addFiles([...e.dataTransfer.files]); } });
 
 /* the sheet */
 const scatter = i => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5; return v - Math.floor(v); };
@@ -198,7 +225,7 @@ box.addEventListener('pointerdown', () => { if (robot) { robot = 0; box.readOnly
 document.addEventListener('visibilitychange', () => { if (document.hidden && !deck.on) E?.silence(now()); });
 document.fonts?.load('40px "Old Standard TT"').then(layout).catch(() => {});
 resize(); requestAnimationFrame(draw); if (!('ontouchstart' in window)) box.focus();
-window.__page = { perform, get mood() { return mood; }, get state() { return E?.state; }, get song() { return deck.on?.[0] || null; }, get playing() { return deck.player?.getPlayerState?.(); }, get notes() { return notes.filter(n => n.d !== undefined).length; }, TRIES, script, get robot() { return robot; }, get sounds() { return E?.loaded; } };
+window.__page = { perform, get mood() { return mood; }, get state() { return E?.state; }, get song() { return deck.on?.title || null; }, get playing() { return deck.player?.getPlayerState?.(); }, get notes() { return notes.filter(n => n.d !== undefined).length; }, TRIES, script, get robot() { return robot; }, get sound() { return lastSound; }, get sounds() { return E?.loaded; } };
 }
 </script>
 </body>

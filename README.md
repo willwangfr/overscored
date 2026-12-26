@@ -7,7 +7,10 @@ Type anything. It gets a movie score.
 - The music follows the mood of the sentence. "hey can we talk" goes ominous, "I got the job" brings in the brass.
 - Every letter is a note, and your words become sheet music.
 - Hold backspace and it plays in reverse. Stop mid-sentence and it hangs on an unresolved chord.
-- Some words set off sound effects (bruh, boom, wait what), and some play a song.
+- About 1150 words and phrases set something off: sound effects, bleeps for swearing, and 48 songs. They live in plain lists in `triggers.js`, so adding one is a one-line pull request.
+- Add your own sounds: name a file after the word that should play it. They stay in your browser.
+- Pick a key and a scale, or let the scale follow the mood.
+- Joke sounds switch off around words like "funeral".
 - "merry christmas" and "happy new year" let your typing play the tune.
 
 ## How it works

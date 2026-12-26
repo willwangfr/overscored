@@ -1,6 +1,7 @@
 // The score. Everything takes an explicit time, so the same code plays live or renders offline.
 (function (root) {
-  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  let shift = 0; // semitones away from D, the key everything is written in
+  const hz = m => 440 * Math.pow(2, (m + shift - 69) / 12);
   const MAJ = [0, 2, 4, 7, 9], MIN = [0, 3, 5, 7, 10], HAR = [0, 1, 3, 7, 8];
   // Every mood is built on D, so any one can cut to any other on the next beat.
   const MOODS = {
@@ -17,6 +18,9 @@
     newyear: { bpm: 88, scale: MAJ, lead: 'brass', chords: [[50, 57, 62, 66], [50, 57, 62, 69]], pad: .5, cut: 2600, tune: [-3, 0, 0, 0, 2, 1, 0, 1, 2, 0, 0, 2, 4, 5, 5, 4, 2, 2, 0, 1, 0, 1, 2, 0, -2, -2, -3, 0] },
   };
   const DIATONIC = [0, 2, 4, 5, 7, 9, 11];
+  // Scales a person can pick instead of the mood's own. Each has a fifth, so an open fifth fits under all of them.
+  const SCALES = { major: MAJ, minor: MIN, blues: [0, 3, 5, 6, 7, 10], japanese: [0, 2, 3, 7, 8], 'middle eastern': [0, 1, 4, 7, 8], spooky: HAR };
+  const OPEN = [[50, 57, 62, 69], [50, 57, 62, 69], [45, 57, 62, 69], [50, 57, 62, 69]];
   function Engine(ac, out) {
     const bus = ac.createGain(), tone = ac.createBiquadFilter(), comp = ac.createDynamicsCompressor(), wet = ac.createConvolver(), send = ac.createGain(), master = ac.createGain();
     tone.type = 'lowpass'; tone.frequency.value = 14000; comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .22; master.gain.value = .8; send.gain.value = .5;
@@ -26,7 +30,7 @@
     { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = rnd(); }
     wet.buffer = ir; tone.connect(comp); tone.connect(send).connect(wet).connect(comp); comp.connect(master).connect(out);
     const music = ac.createGain(); music.connect(bus);
-    const LOUD = { bruh: 3, boom: 1.3, fail: 2.4, cash: 2.6, scratch: 6, crickets: 5, rimshot: 2, ding: 2.4, horn: 4, fart: 2.4, knock: 1.8 };
+    const LOUD = { bruh: 3, boom: 1.3, fail: 2.4, cash: 2.6, scratch: 6, crickets: 5, rimshot: 2, ding: 2.4, horn: 4, fart: 2.4, knock: 1.8, tick: 5, shutter: 5, applause: 9, laser: 4.5, powerup: 4, sparkle: 2.8, siren: 3.6, ring: 3.2, drumroll: 1.3, heartbeat: 1.3, whoosh: 1.8, thunder: 2.2, bleep: 1.8, fah: 2 };
 
     function osc(type, f, t, d, g, to, detune = 0) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune; o.connect(g); o.start(t); o.stop(t + d); return o; }
     function env(t, a, peak, d, dest, back) {
@@ -54,16 +58,19 @@
       for (const m of notes) for (const c of [-8, 7]) osc('sawtooth', hz(m), t, d + .6, to, music, c + (m % 3));
     }
 
+    let own = null; // the picked scale's name, or null to follow the mood
+    const snap = m => { if (!own) return m; const s = SCALES[own], p = ((m - 62) % 12 + 12) % 12; let b = 0, d = 99; for (const x of s) for (const o of [-12, 0, 12]) if (Math.abs(x + o - p) < d) { d = Math.abs(x + o - p); b = x + o - p; } return m + b; };
+    const scaleOf = m => own ? SCALES[own] : m.scale;
     let mood = 'neutral', want = 'neutral', state = 'rest', step = 0, bar = 0, next = 0, energy = 0, heldAt = 0;
     const log = [];
     function play(t, dur) {                       // one sixteenth note of the current mood
-      const m = MOODS[mood], c = m.chords[bar % m.chords.length], s = step % 16, e = .55 + .45 * energy, P = (k, n, v) => V[k](n, t, v * e, music), long = dur * 16;
+      const m = MOODS[mood], ch = own ? OPEN : m.chords, c = ch[bar % ch.length], s = step % 16, e = .55 + .45 * energy, P = (k, n, v) => V[k](snap(n), t, v * e, music), long = dur * 16;
       if (s === 0) strings(c, t, long, m.pad * (.7 + .5 * energy), m.cut * (.7 + .6 * energy), mood === 'ominous' ? 7 : 0);
       if (mood === 'neutral' && s % 4 === 0) P('piano', c[[0, 2, 3, 2][s / 4]] + (s ? 0 : 0), .5);
       if (mood === 'ominous') { if (s === 0) { drum(t, .55, 44, 1.4); V.piano(26, t, .9, music); } if (s === 3) drum(t, .3, 44, 1); if (s === 10 && bar % 2) P('violin', 75, .5); }
       if (mood === 'triumph') { if ([0, 6, 8, 12].includes(s)) { P('brass', c[3], .9); P('brass', c[1], .7); } if ([0, 8, 14, 15].includes(s)) drum(t, .55 * e, 74, .5); if (s === 0) hiss(t, .16, 1.1, 6500, 'highpass'); if (s % 2 === 0) P('violin', c[1 + (s / 2) % 3] + 24, .28); }
       if (mood === 'anger') { if ([0, 3, 6, 8, 11, 14].includes(s)) drum(t, (s % 8 ? .5 : .85) * e, 58, .35); if ([4, 12].includes(s)) hiss(t, .3 * e, .14, 1500); if ([0, 3, 6, 10].includes(s)) { P('stab', c[0] + 12, 1.1); P('stab', c[1] + 12, .8); } if (s % 2 === 0) P('pizz', c[0] + 12, .5); }
-      if (mood === 'romance') { if (s % 2 === 0) P('piano', c[[0, 1, 2, 3, 2, 3, 1, 2][s / 2]] + (s > 7 ? 12 : 0), .42); if (s === 0 || s === 10) V.violin([78, 74, 76, 73][bar % 4] + (s ? 3 - bar % 2 : 0), t, .75 * e, music, false, dur * (s ? 6 : 10)); }
+      if (mood === 'romance') { if (s % 2 === 0) P('piano', c[[0, 1, 2, 3, 2, 3, 1, 2][s / 2]] + (s > 7 ? 12 : 0), .42); if (s === 0 || s === 10) V.violin(snap([78, 74, 76, 73][bar % 4] + (s ? 3 - bar % 2 : 0)), t, .75 * e, music, false, dur * (s ? 6 : 10)); }
       if (mood === 'sad') { if ([0, 4, 6, 8, 12].includes(s)) P('piano', c[{ 0: 0, 4: 2, 6: 3, 8: 1, 12: 2 }[s]] + (s === 6 ? 12 : 0), .55); if (s === 0) V.violin(c[2] - 0, t, .6, music, false, long * .9); }
       if (mood === 'panic') { P('pizz', c[[0, 1, 2, 1, 3, 1, 2, 1][s % 8]] + 12, s % 4 ? .5 : .85); if (s % 4 === 0) hiss(t, .22, .03, 4200); if (s % 8 === 0) drum(t, .5, 50, .25); if (s === 8 && bar % 2) P('stab', 63, .9); }
       if (mood === 'xmas') { if (s % 2 === 0) { hiss(t, s % 4 ? .1 : .2, .09, 7800, 'highpass'); hiss(t + .045, .08, .06, 9000, 'highpass'); } if (s % 8 === 0) P('pizz', c[0] - (s ? 5 : 0), .9); if (s % 8 === 4) P('pizz', c[1], .5); }
@@ -89,24 +96,48 @@
       ding(t) { for (const [f, v] of [[1760, .26], [3520, .08], [5274, .04]]) osc('sine', f, t, 1.6, env(t, .002, v, 1.5, fx)); },
       horn(t) { for (const [o, d] of [[0, .12], [.16, .12], [.32, .7]]) for (const f of [466, 470, 587, 698]) osc('sawtooth', f, t + o, d, env(t + o, .01, .1, d, lp(3000, fx, 2))); },
       fart(t) { const g = env(t, .02, .5, .7, lp(520, fx, 5)), o = osc('sawtooth', 95, t, .7, g), l = ac.createOscillator(), a = ac.createGain(); o.frequency.linearRampToValueAtTime(58, t + .6); l.type = 'square'; l.frequency.setValueAtTime(23, t); l.frequency.linearRampToValueAtTime(34, t + .6); a.gain.value = 26; l.connect(a).connect(o.frequency); l.start(t); l.stop(t + .7); },
+      fah(t) { // a shouted "FAH": a breath of f, then an open, cracking ah that echoes away
+        burst(t, .22, .1, 5200, 'highpass'); const d = .95, g = ac.createGain(); g.gain.setValueAtTime(.0001, t + .06); g.gain.linearRampToValueAtTime(1.3, t + .11); g.gain.setValueAtTime(1.3, t + .4); g.gain.exponentialRampToValueAtTime(.001, t + d); g.connect(fx); const dl = ac.createDelay(1), dg = ac.createGain(); dl.delayTime.value = .21; dg.gain.value = .45; g.connect(dl).connect(dg); dg.connect(dl); dg.connect(fx); dg.gain.setValueAtTime(.45, t + 1.3); dg.gain.linearRampToValueAtTime(0, t + 1.9);
+        const o = ac.createOscillator(), l = ac.createOscillator(), a = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(190, t + .06); o.frequency.linearRampToValueAtTime(330, t + .17); o.frequency.exponentialRampToValueAtTime(150, t + d); l.frequency.value = 38; a.gain.value = 22; l.connect(a).connect(o.frequency); for (const x of [o, l]) { x.start(t + .06); x.stop(t + d); }
+        for (const [f, q, v] of [[830, 6, 1], [1250, 8, .8], [2700, 9, .4]]) { const b = ac.createBiquadFilter(), w = ac.createGain(); b.type = 'bandpass'; b.Q.value = q; b.frequency.value = f; w.gain.value = v; o.connect(b).connect(w).connect(g); } },
+      bleep(t) { osc('sine', 1000, t, .5, (() => { const g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.32, t + .008); g.gain.setValueAtTime(.32, t + .46); g.gain.linearRampToValueAtTime(.0001, t + .49); g.connect(fx); return g; })()); },
+      buzzer(t) { const g = ac.createGain(); g.gain.setValueAtTime(.16, t); g.gain.setValueAtTime(.16, t + .55); g.gain.linearRampToValueAtTime(.0001, t + .6); g.connect(lp(1800, fx)); for (const f of [116, 123, 233]) osc('square', f, t, .6, g); },
+      siren(t) { const g = env(t, .05, .22, 2, lp(2600, fx)), o = osc('sawtooth', 620, t, 2, g); for (let i = 0; i < 2; i++) { o.frequency.linearRampToValueAtTime(1240, t + i + .5); o.frequency.linearRampToValueAtTime(620, t + i + 1); } },
+      thunder(t) { burst(t, .9, .12, 2600, 'lowpass'); burst(t + .05, 1.1, 2.4, 420, 'lowpass', 1, 70); burst(t + .5, .8, 1.8, 220, 'lowpass', 1, 60); },
+      gong(t) { for (const [r, v] of [[1, .4], [1.48, .22], [2.09, .18], [2.76, .12], [3.7, .07]]) osc('sine', 98 * r, t, 3.2, env(t, .02, v, 3.1 / Math.sqrt(r), fx)); burst(t, .15, .3, 900); },
+      sparkle(t) { [74, 78, 81, 86, 90, 93, 98].forEach((m, i) => { const at = t + i * .055; osc('sine', hz(m + 12), at, .9, env(at, .002, .13, .8, fx)); osc('sine', hz(m + 24), at, .4, env(at, .002, .04, .35, fx)); }); },
+      laser(t) { for (const o of [0, .16, .32]) glide('sawtooth', 2400, 160, t + o, .16, .22, lp(4200, fx)); },
+      ring(t) { for (const o of [0, .55]) for (let i = 0; i < 10; i++) { const at = t + o + i * .04; osc('sine', i % 2 ? 1320 : 1568, at, .05, env(at, .003, .22, .05, fx)); } },
+      tick(t) { for (let i = 0; i < 5; i++) { const at = t + i * .28; burst(at, .7, .03, i % 2 ? 1900 : 2700, 'bandpass', 9); burst(at, .25, .015, 5200); } },
+      applause(t) { let r = 9; for (let i = 0; i < 150; i++) { r = r * 48271 % 2147483647; const u = r / 2147483647, at = t + u * 2.1; burst(at, .13 * Math.sin(Math.PI * Math.min(1, .15 + u * .85)) + .02, .035, 900 + (r % 1700), 'bandpass', 1.6); } },
+      drumroll(t) { for (let i = 0; i < 38; i++) { const at = t + i * .036; burst(at, .1 + i * .009, .05, 2300); burst(at, .08 + i * .006, .04, 260, 'lowpass'); } glide('sine', 150, 55, t + 1.4, .35, .8); burst(t + 1.4, .4, 1.1, 6000, 'highpass'); },
+      heartbeat(t) { for (const o of [0, .75]) { glide('sine', 78, 38, t + o, .16, 1); glide('sine', 66, 34, t + o + .22, .18, .75); } },
+      whoosh(t) { const n = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = noise; n.loop = true; b.type = 'bandpass'; b.Q.value = 1.4; b.frequency.setValueAtTime(260, t); b.frequency.exponentialRampToValueAtTime(3400, t + .3); b.frequency.exponentialRampToValueAtTime(300, t + .75); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.8, t + .3); g.gain.linearRampToValueAtTime(.0001, t + .75); n.connect(b).connect(g).connect(fx); n.start(t); n.stop(t + .8); },
+      powerup(t) { [62, 66, 69, 74, 78, 81, 86].forEach((m, i) => { const at = t + i * .065; osc('square', hz(m), at, .1, env(at, .003, .13, i === 6 ? .5 : .1, fx)); }); },
+      shutter(t) { burst(t, .8, .025, 3200, 'bandpass', 2); burst(t + .07, .6, .03, 1900, 'bandpass', 2); burst(t + .075, .25, .12, 5200); },
       knock(t) { for (const o of [0, .2, .4]) { glide('sine', 190, 95, t + o, .12, .8); burst(t + o, .3, .04, 900); } },
     };
+    // The carols keep their shape in another scale: Jingle Bells in minor is still Jingle Bells.
+    const tuneNote = deg => { const o = 62 + 12 * Math.floor(deg / 7), k = (deg + 7) % 7; return own === 'minor' ? o + [0, 2, 3, 5, 7, 8, 10][k] : snap(o + DIATONIC[k]); };
     const bufs = {};
     const api = {
       load(s) { return Promise.all(Object.entries(s || {}).map(([k, b]) => ac.decodeAudioData(Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer).then(x => { bufs[k] = x; }, () => {}))); },
+      add(k, data) { return ac.decodeAudioData(data).then(x => { bufs[k] = x; }); },
+      has(k) { return !!bufs[k]; },
       get loaded() { return Object.keys(bufs).length; },
       FX: Object.keys(FX), // The score ducks under an effect, or the joke gets buried.
-      sfx(k, t) { const b = bufs[k]; fx.gain.setValueAtTime(b ? 1 : LOUD[k], t); dip.gain.cancelScheduledValues(t); dip.gain.setTargetAtTime(.12, t, .015); dip.gain.setTargetAtTime(1, t + (b ? Math.max(.6, b.duration * .75) : .75), .3);
+      sfx(k, t) { const b = bufs[k]; fx.gain.setValueAtTime(b ? 1 : LOUD[k] || 1.5, t); dip.gain.cancelScheduledValues(t); dip.gain.setTargetAtTime(.12, t, .015); dip.gain.setTargetAtTime(1, t + (b ? Math.max(.6, b.duration * .75) : .75), .3);
         if (b) { const n = ac.createBufferSource(); n.buffer = b; n.connect(fx); n.start(t); } else FX[k](t); },
       duck(on, t) { bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(on ? 0 : 1, t, .15); },
       MOODS, log,
       get mood() { return mood; }, get state() { return state; },
       setMood(k) { want = k; },
-      key(deg, t, back) { const m = MOODS[want], n = m.tune ? 62 + 12 * Math.floor(deg / 7) + DIATONIC[(deg + 7) % 7] : 62 + 12 * Math.floor(deg / 5) + m.scale[deg % 5]; V[m.lead](n, t, back ? .8 : .75, bus, back); return n; },
+      setKey(semitones, scale) { shift = semitones; own = SCALES[scale] ? scale : null; },
+      key(deg, t, back) { const m = MOODS[want], sc = scaleOf(m), n = m.tune ? tuneNote(deg) : 62 + 12 * Math.floor(deg / sc.length) + sc[deg % sc.length]; V[m.lead](n, t, back ? .8 : .75, bus, back); return n; },
       type(t) { energy = Math.min(1, energy + .09); if (state !== 'play') { if (state !== 'play' && next < t) { next = t; step = 0; } state = 'play'; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(1, t, .03); tone.frequency.cancelScheduledValues(t); tone.frequency.setTargetAtTime(14000, t, .05); } },
       rewind(t) { state = 'rewind'; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(.0, t, .05); tone.frequency.setTargetAtTime(1500, t, .08); energy *= .9; },
-      hold(t) { if (state === 'hang') return; state = 'hang'; heldAt = t; tone.frequency.setTargetAtTime(14000, t, .05); music.gain.setTargetAtTime(1, t, .05); const min = ['sad', 'anger', 'panic', 'ominous'].includes(mood); strings([45, 57, 62, 64, 69], t, 7, .5, min ? 1100 : 1900, 9); },
-      resolve(t) { state = 'end'; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(1, t, .03); const min = MOODS[mood].scale !== MAJ, c = min ? [38, 50, 57, 62, 65] : [38, 50, 57, 62, 66]; strings(c, t, 2.6, .62, 2000); V.piano(38, t, .9, music); V.piano(min ? 77 : 78, t + .02, .6, music); drum(t, .35, 60, .8); },
+      hold(t) { if (state === 'hang') return; state = 'hang'; heldAt = t; tone.frequency.setTargetAtTime(14000, t, .05); music.gain.setTargetAtTime(1, t, .05); const min = ['sad', 'anger', 'panic', 'ominous'].includes(mood); strings(own ? [45, 57, 62, 69] : [45, 57, 62, 64, 69], t, 7, .5, min ? 1100 : 1900, 9); },
+      resolve(t) { state = 'end'; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(1, t, .03); const sc = scaleOf(MOODS[mood]), min = !sc.includes(4), c = min ? [38, 50, 57, 62, 65] : [38, 50, 57, 62, 66]; strings(c, t, 2.6, .62, 2000); V.piano(38, t, .9, music); V.piano(min ? 77 : 78, t + .02, .6, music); drum(t, .35, 60, .8); },
       silence(t) { state = 'rest'; energy = 0; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(0, t, .12); },
       mute(m, t) { master.gain.setTargetAtTime(m ? 0 : .8, t, .02); },
       // Schedule everything due before `until`. A new mood takes over on the next beat, not the next bar.
@@ -122,5 +153,5 @@
     };
     return api;
   }
-  root.Score = { Engine, MOODS };
+  root.Score = { Engine, MOODS, SCALES };
 })(typeof module === 'object' ? module.exports : window);
