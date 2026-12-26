@@ -42,6 +42,18 @@ select{font:inherit;color:inherit;background:var(--bg);border:1.5px solid curren
 #deck>div:last-child{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;font-size:16px;line-height:1.2}
 #deck span{flex:1}#deck button:hover{background:var(--bg);color:var(--ink)}
 [hidden]{display:none!important}
+#piano{display:none;position:absolute;inset:0;flex-direction:column;padding:18px 20px 0}
+.piano #piano{display:flex}.piano #text,.piano #mirror,.piano #sheet,.piano #tries,.piano #say,.piano .pick,.piano #again,.piano #add{display:none!important}.play{display:none;flex-wrap:wrap;gap:8px 14px}.piano .play{display:flex}
+#line{display:flex;align-items:center;overflow-x:auto;scrollbar-width:none;font-size:40px;line-height:1.2;min-height:56px;padding:0 45%;position:relative}
+#line:empty{display:none}#line span{padding:2px 0 2px 8px;border-left:1.5px solid currentColor;opacity:.62}#line .did{opacity:.28}#line .next{opacity:1;background:var(--ink);color:var(--bg)}
+.finger #keys button b{display:none}.finger #keys button i,.finger #keys .b i{display:block;font-size:17px;font-weight:700;opacity:1}.finger #keys .b i{font-size:12px}
+#staff{flex:1;width:100%;min-height:120px}#tell{margin:0 0 12px;text-align:center;font-size:21px;min-height:1.35em}
+#keys{position:relative;display:flex;height:clamp(150px,30vh,250px);touch-action:none;user-select:none;-webkit-user-select:none}
+#keys button{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 10px;min-height:0;border:1.5px solid #17171f;border-radius:0 0 5px 5px;transition:none}
+#keys b{font-size:26px;font-weight:700;line-height:1.1}#keys i{font-size:15px;font-style:normal;opacity:.75}
+#keys .w{flex:1;background:#fff;color:#17171f;margin-left:-1.5px}#keys .b{position:absolute;top:0;width:5.8%;height:60%;margin-left:-2.9%;background:#17171f;color:#fff;z-index:1}#keys .b b{font-size:20px}#keys .b i{font-size:13px}
+#keys .next{background:#ffc21a;color:#17171f}#keys .down{background:#c8171d;color:#fff}#keys button:hover:not(.next):not(.down).w{background:#fff;color:#17171f}
+@media(max-width:700px){#piano{padding:10px 8px 0}#line{font-size:30px;min-height:44px}#keys b{font-size:19px}#keys i,#keys .b i{font-size:13px}#keys .b{width:7.4%;margin-left:-3.7%}#keys .b b{font-size:15px}#keys .b i{display:none}#tell{font-size:17px}.play{flex-wrap:nowrap}}
 #tries{display:flex;flex-wrap:wrap;gap:8px 10px;flex:1 1 100%}#tools{display:flex;flex-wrap:wrap;gap:8px 14px;flex:1 1 100%;align-items:center}
 @media(max-width:700px){#tries,#tools,#tools .pick,#tools .end{flex-wrap:nowrap}#tries,#tools{overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;flex-basis:calc(100% + 32px)}#tries>*,#tools>*,#tools button,#tools label{flex:none;white-space:nowrap}footer p{font-size:15px}:root{--size:34px;--row:150px;--pad:60px}#text,#mirror{padding-right:16px}footer{padding:8px 16px 14px}button{padding:0 12px}.end{margin-left:0}#deck{right:12px;bottom:190px;width:230px}#deck>div:first-child,#deck iframe{width:230px;height:200px}}
 @media(prefers-reduced-motion:reduce){body{transition:none}}
@@ -52,11 +64,17 @@ select{font:inherit;color:inherit;background:var(--bg);border:1.5px solid curren
   <canvas id="sheet" aria-hidden="true"></canvas>
   <div id="mirror" aria-hidden="true"></div>
   <textarea id="text" aria-label="Write anything" placeholder="Write anything." spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="sentences"></textarea>
+  <section id="piano" aria-label="Piano">
+    <div id="line" aria-hidden="true"></div>
+    <canvas id="staff" aria-hidden="true"></canvas>
+    <p id="tell" aria-live="polite"></p>
+    <div id="keys"></div>
+  </section>
 </main>
 <footer>
   <p id="say" aria-live="polite">It gets a movie score. Your words never leave this page; only visits are counted. Song words load YouTube.</p>
   <div id="tries"></div>
-  <div id="tools"><div class="pick"><label>Key <select id="key"></select></label><label>Scale <select id="scale"></select></label></div>
+  <div id="tools"><button id="mode" aria-pressed="false">Piano</button><div class="play"><label>Song <select id="tune"></select></label><label>Sound <select id="voice"><option value="piano">piano</option><option value="bell">bells</option><option value="violin">violin</option><option value="brass">brass</option><option value="pizz">plucked</option></select></label><button id="hear" disabled>Hear it</button></div><div class="pick"><label>Key <select id="key"></select></label><label>Scale <select id="scale"></select></label></div>
   <div class="end"><button id="again" disabled>Play it back</button><button id="add">Add your sounds</button><button id="mute" aria-pressed="false">Mute</button></div><input id="files" type="file" accept="audio/*" multiple hidden aria-label="Choose sound files"></div>
 </footer>
 <aside id="deck" hidden aria-label="Song"><div id="yt"></div><div><span id="song"></span><button id="stop">Stop</button></div></aside>
@@ -177,12 +195,13 @@ function resize() {
   const q = $('page').getBoundingClientRect(); if (q.width === W && q.height === H) return; W = q.width; H = q.height; D = Math.min(devicePixelRatio || 1, 2); cv.width = W * D; cv.height = H * D;
   const s = getComputedStyle(document.documentElement); row = parseFloat(s.getPropertyValue('--row')); size = parseFloat(s.getPropertyValue('--size')); padL = parseFloat(s.getPropertyValue('--pad')); layout();
 }
+function flakes(g, W, H, ms) { if (!FALL[mood] && !festive()) return; g.globalAlpha = .85; for (let i = 0; i < 70; i++) { const v = .03 + (i % 7) * .009, x = (scatter(i) * W + Math.sin(ms * .0006 + i) * 22 + W) % W, y = (scatter(i + 99) * H + ms * v) % (H + 20) - 10, z = 1.6 + i % 4; if (mood !== 'newyear') { g.beginPath(); g.arc(x, y, z, 0, 7); g.fill(); } else { g.save(); g.translate(x, H - y); g.rotate(ms * .002 + i); g.fillRect(-z, -z * .5, z * 2, z); g.restore(); } } g.globalAlpha = 1; }
 function draw(ms) {
   requestAnimationFrame(draw); resize(); shake *= .955;
   g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H); const ink = getComputedStyle(document.body).color; g.strokeStyle = g.fillStyle = ink;
   const gap = size * .235, top = r => r * row + row * .05 + size * .7 - box.scrollTop, R = gap * .62, amp = calm ? 0 : shake * gap * .42;
   const wob = (x, l, y) => amp < .05 ? y : y + Math.sin(x * .021 + l * 1.7 + ms * .03) * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 20) / (W - 40)))) * amp;
-  if ((FALL[mood] || festive()) && !calm) { g.globalAlpha = .85; for (let i = 0; i < 70; i++) { const v = .03 + (i % 7) * .009, x = (scatter(i) * W + Math.sin(ms * .0006 + i) * 22 + W) % W, y = (scatter(i + 99) * H + ms * v) % (H + 20) - 10, z = 1.6 + i % 4; if (mood !== 'newyear') { g.beginPath(); g.arc(x, y, z, 0, 7); g.fill(); } else { g.save(); g.translate(x, H - y); g.rotate(ms * .002 + i); g.fillRect(-z, -z * .5, z * 2, z); g.restore(); } } g.globalAlpha = 1; }
+  if (!calm) flakes(g, W, H, ms);
   const lastRow = Math.max(0, ...pos.map(p => p ? p[1] : 0));
   for (let r = 0; r <= lastRow; r++) { const y0 = top(r); if (y0 > H || y0 < -row) continue; g.lineWidth = 1.1; g.globalAlpha = .75;
     for (let l = 0; l < 5; l++) { g.beginPath(); for (let x = 20; x <= W - 20; x += 14) g[x === 20 ? 'moveTo' : 'lineTo'](x, wob(x, l, y0 + l * gap)); g.stroke(); }
@@ -205,7 +224,7 @@ function draw(ms) {
   const marks = []; notes.forEach((n, k) => { if (n.mark && pos[k]) marks.push([pos[k][0] - size * .2, top(pos[k][1]) + row * .45 + size * 1.08, LOOK[n.mark][2]]); });
   const kept = []; for (const [x, y, s] of marks) { const w = g.measureText(s).width, X = Math.min(x, W - 20 - w); while (kept.length && kept[kept.length - 1][1] === y && X < kept[kept.length - 1][3] + 14) kept.pop(); kept.push([X, y, s, X + w]); } for (const [x, y, s] of kept) g.fillText(s, x, y);
 }
-function clef(x, y, s) { // a drawn treble clef, so no font has to have one
+function clef(x, y, s, g = cv.getContext('2d')) { // a drawn treble clef, so no font has to have one
   g.save(); g.translate(x, y); g.scale(s, s); g.lineWidth = .3; g.lineCap = 'round'; g.beginPath(); g.moveTo(1.35, 3.1); g.bezierCurveTo(1, 2.2, 2.4, 1.95, 2.55, 3); g.bezierCurveTo(2.7, 4.2, .2, 4.4, .05, 2.8); g.bezierCurveTo(-.05, 1.3, 2.1, .7, 2, -1); g.bezierCurveTo(1.95, -1.9, 1.25, -1.5, 1.15, -.4); g.lineTo(1.75, 4.9); g.bezierCurveTo(1.85, 5.9, .7, 6, .6, 5.3); g.stroke(); g.beginPath(); g.arc(.75, 5.2, .28, 0, 7); g.fill(); g.restore();
 }
 
@@ -228,9 +247,12 @@ box.addEventListener('pointerdown', () => { if (robot) { robot = 0; box.readOnly
 document.addEventListener('visibilitychange', () => { if (document.hidden && !deck.on) E?.silence(now()); });
 document.fonts?.load('40px "Old Standard TT"').then(layout).catch(() => {});
 resize(); requestAnimationFrame(draw); if (!('ontouchstart' in window)) box.focus();
+window.Overscored = { wake, now, calm, festive, get engine() { return E; }, clef: (c, x, y, s) => clef(x, y, s, c), snow: (c, w, h, ms) => calm || flakes(c, w, h, ms),
+  leaveTyping(yes) { robot = 0; box.readOnly = false; clearTimeout(pause); clearTimeout(idle); clearTimeout(quiet); if (yes) { deck.stop(); E?.silence(now()); } else { layout(); box.focus({ preventScroll: true }); } } };
 window.__page = { perform, get mood() { return mood; }, get state() { return E?.state; }, get song() { return deck.on?.title || null; }, get playing() { return deck.player?.getPlayerState?.(); }, get notes() { return notes.filter(n => n.d !== undefined).length; }, TRIES, script, get robot() { return robot; }, get sound() { return lastSound; }, get sounds() { return E?.loaded; } };
 }
 </script>
+<script src="piano.js"></script>
 <script>if (location.hostname.endsWith('.vercel.app')) { const s = document.createElement('script'); s.defer = true; s.src = '/_vercel/insights/script.js'; document.head.append(s); }</script>
 </body>
 </html>

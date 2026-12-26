@@ -137,6 +137,8 @@
       setMood(k) { want = k; },
       setKey(semitones, scale) { shift = semitones; own = SCALES[scale] ? scale : null; },
       key(deg, t, back) { const m = MOODS[want], sc = scaleOf(m), n = m.tune || own === 'holiday' ? tuneNote(deg) : 62 + 12 * Math.floor(deg / sc.length) + sc[deg % sc.length]; V[own === 'holiday' && m.lead === 'low' ? 'piano' : m.lead](n, t, back ? .8 : .75, bus, back); return n; },
+      // An exact note, whatever key or scale is picked. Used by piano mode.
+      note(m, t, voice) { bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(1, t, .01); tone.frequency.cancelScheduledValues(t); tone.frequency.setTargetAtTime(14000, t, .02); (V[voice] || V.piano)(m - shift - (voice === 'bell' ? 12 : 0), t, 1.15, bus); },
       type(t) { energy = Math.min(1, energy + .09); if (state !== 'play') { if (state !== 'play' && next < t) { next = t; step = 0; } state = 'play'; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(1, t, .03); tone.frequency.cancelScheduledValues(t); tone.frequency.setTargetAtTime(14000, t, .05); } },
       rewind(t) { state = 'rewind'; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(.0, t, .05); tone.frequency.setTargetAtTime(1500, t, .08); energy *= .9; },
       hold(t) { if (state === 'hang') return; state = 'hang'; heldAt = t; tone.frequency.setTargetAtTime(14000, t, .05); music.gain.setTargetAtTime(1, t, .05); const min = ['sad', 'anger', 'panic', 'ominous'].includes(mood); strings(own ? [45, 57, 62, 69] : [45, 57, 62, 64, 69], t, 7, .5, min ? 1100 : 1900, 9); },
