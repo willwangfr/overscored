@@ -2,7 +2,7 @@
 
 Type anything. It gets a movie score.
 
-**[Try it](https://willwangfr.github.io/overscored/)**
+**[Try it](https://overscored.vercel.app/)**
 
 - The music follows the mood of the sentence. "hey can we talk" goes ominous, "I got the job" brings in the brass.
 - Every letter is a note, and your words become sheet music.
@@ -21,7 +21,7 @@ All music is synthesised live with the Web Audio API. There is no build step: se
 
 ## Privacy
 
-What you type stays in the page. Song words load YouTube's player, and fonts come from Google Fonts.
+What you type stays in the page. Visits are counted with Vercel Web Analytics, which uses no cookies. Song words load YouTube's player, and fonts come from Google Fonts.
 
 ## Credits
 

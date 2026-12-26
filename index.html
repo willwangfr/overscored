@@ -2,14 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>if (location.hostname === "willwangfr.github.io") location.replace("https://overscored.vercel.app/");</script>
 <title>Overscored</title>
 <meta name="claude:search" content="A text box that scores whatever you write like a film. As you type, the words become notes on a musical staff, live orchestral music follows the mood of the sentence, the page changes colour, certain words set off sound effects, and holding backspace plays the notes backwards. Everything runs in the page and nothing typed is sent anywhere.">
 <meta name="description" content="Write anything. It gets a movie score.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta property="og:title" content="I gave my keyboard a movie score">
 <meta property="og:description" content="Type anything. It gets a movie score.">
-<meta property="og:image" content="https://willwangfr.github.io/overscored/og.png">
-<meta property="og:url" content="https://willwangfr.github.io/overscored/">
+<meta property="og:image" content="https://overscored.vercel.app/og.png">
+<meta property="og:url" content="https://overscored.vercel.app/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c8171d'/%3E%3Cellipse cx='12' cy='22' rx='5.4' ry='4' transform='rotate(-20 12 22)' fill='%23fff3ec'/%3E%3Cpath d='M16.6 21V6l6 4' stroke='%23fff3ec' stroke-width='2.2' fill='none'/%3E%3C/svg%3E">
@@ -53,7 +54,7 @@ select{font:inherit;color:inherit;background:var(--bg);border:1.5px solid curren
   <textarea id="text" aria-label="Write anything" placeholder="Write anything." spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="sentences"></textarea>
 </main>
 <footer>
-  <p id="say" aria-live="polite">It gets a movie score. Your words never leave this page. Song words load YouTube.</p>
+  <p id="say" aria-live="polite">It gets a movie score. Your words never leave this page; only visits are counted. Song words load YouTube.</p>
   <div id="tries"></div>
   <div id="tools"><div class="pick"><label>Key <select id="key"></select></label><label>Scale <select id="scale"></select></label></div>
   <div class="end"><button id="again" disabled>Play it back</button><button id="add">Add your sounds</button><button id="mute" aria-pressed="false">Mute</button></div><input id="files" type="file" accept="audio/*" multiple hidden aria-label="Choose sound files"></div>
@@ -228,5 +229,6 @@ resize(); requestAnimationFrame(draw); if (!('ontouchstart' in window)) box.focu
 window.__page = { perform, get mood() { return mood; }, get state() { return E?.state; }, get song() { return deck.on?.title || null; }, get playing() { return deck.player?.getPlayerState?.(); }, get notes() { return notes.filter(n => n.d !== undefined).length; }, TRIES, script, get robot() { return robot; }, get sound() { return lastSound; }, get sounds() { return E?.loaded; } };
 }
 </script>
+<script>if (location.hostname.endsWith('.vercel.app')) { const s = document.createElement('script'); s.defer = true; s.src = '/_vercel/insights/script.js'; document.head.append(s); }</script>
 </body>
 </html>
