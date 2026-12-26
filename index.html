@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overscored</title>
+<meta name="claude:search" content="A text box that scores whatever you write like a film. As you type, the words become notes on a musical staff, live orchestral music follows the mood of the sentence, the page changes colour, certain words set off sound effects, and holding backspace plays the notes backwards. Everything runs in the page and nothing typed is sent anywhere.">
+<meta name="description" content="Write anything. It gets a movie score.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="I gave my keyboard a movie score">
+<meta property="og:description" content="Type anything. It gets a movie score.">
+<meta property="og:image" content="https://willwangfr.github.io/overscored/og.png">
+<meta property="og:url" content="https://willwangfr.github.io/overscored/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c8171d'/%3E%3Cellipse cx='12' cy='22' rx='5.4' ry='4' transform='rotate(-20 12 22)' fill='%23fff3ec'/%3E%3Cpath d='M16.6 21V6l6 4' stroke='%23fff3ec' stroke-width='2.2' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+:root{--bg:#fff;--ink:#17171f;--size:56px;--row:236px;--pad:96px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 19px/1.35 "Old Standard TT",Georgia,serif;transition:background-color .35s,color .35s;display:flex;flex-direction:column;overflow:hidden}
+#page{position:relative;flex:1;width:100%;max-width:1180px;margin:0 auto;overflow:hidden}
+#sheet{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#text,#mirror{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;padding:calc(var(--size)*.7) 28px 40px var(--pad);font:400 var(--size)/var(--row) "Old Standard TT",Georgia,serif;letter-spacing:.012em;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;color:inherit;background:none;resize:none;outline:0;overflow-y:scroll;scrollbar-width:none;tab-size:4}
+#text::-webkit-scrollbar,#mirror::-webkit-scrollbar{display:none}
+#text{caret-color:var(--ink)}
+#text::placeholder{color:inherit;opacity:.5}
+#text::selection{background:var(--ink);color:var(--bg)}
+#mirror{visibility:hidden;pointer-events:none}
+footer{width:100%;max-width:1180px;margin:0 auto;padding:10px 28px 20px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+footer p{margin:0;flex:1 1 100%;font-size:17px;min-height:1.35em}
+button{font:inherit;color:inherit;background:none;border:1.5px solid currentColor;border-radius:4px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+button[disabled]{opacity:.4;pointer-events:none}
+.end{margin-left:auto;display:flex;gap:10px}
+#deck{position:fixed;right:20px;bottom:96px;width:300px;background:var(--ink);color:var(--bg);z-index:3}
+#deck>div:first-child,#deck iframe{display:block;width:300px;height:200px;border:0}
+#deck>div:last-child{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;font-size:16px;line-height:1.2}
+#deck span{flex:1}#deck button:hover{background:var(--bg);color:var(--ink)}
+[hidden]{display:none!important}
+@media(max-width:700px){:root{--size:34px;--row:150px;--pad:60px}#text,#mirror{padding-right:16px}footer{padding:8px 16px 14px}button{padding:0 12px}.end{margin-left:0}#deck{right:12px;bottom:190px;width:230px}#deck>div:first-child,#deck iframe{width:230px;height:200px}}
+@media(prefers-reduced-motion:reduce){body{transition:none}}
+</style>
+</head>
+<body>
+<main id="page">
+  <canvas id="sheet" aria-hidden="true"></canvas>
+  <div id="mirror" aria-hidden="true"></div>
+  <textarea id="text" aria-label="Write anything" placeholder="Write anything." spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="sentences"></textarea>
+</main>
+<footer>
+  <p id="say" aria-live="polite">It gets a movie score. Your words never leave this page. Song words load YouTube.</p>
+  <div id="tries" style="display:contents"></div>
+  <div class="end"><button id="again" disabled>Play it back</button><button id="mute" aria-pressed="false">Mute</button></div>
+</footer>
+<aside id="deck" hidden aria-label="Song"><div id="yt"></div><div><span id="song"></span><button id="stop">Stop</button></div></aside>
+<script src="weights.js"></script><script src="mood.js"></script><script src="samples.js"></script><script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), box = $('text'), mirror = $('mirror'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LOOK = {
+  neutral: ['#ffffff', '#17171f', 'Semplice'], ominous: ['#1b2433', '#c9d6e6', 'Minaccioso'], triumph: ['#ffc21a', '#3a1600', 'Trionfale'], anger: ['#c8171d', '#fff3ec', 'Furioso'],
+  romance: ['#f7a3bb', '#4b0626', 'Amoroso'], sad: ['#3c6aa3', '#eef5ff', 'Lacrimoso'], panic: ['#e4f222', '#101400', 'Agitato'], playful: ['#79dcc6', '#07332c', 'Scherzando'],
+  xmas: ['#0c5a3a', '#fff6e6', 'Festivo'], newyear: ['#131a4d', '#ffd766', 'Brindisi'],
+};
+const FX = [['bruh', /\bbruh+\b/gi], ['boom', /\b(boom|explo\w*|bomb)\b/gi], ['fail', /\b(fail(ed)?|womp|rip|oof)\b/gi], ['cash', /\b(money|paid|payday|rich|cash|raise)\b/gi], ['scratch', /\b(wait what|hold on|excuse me|hold up)\b/gi], ['crickets', /\b(awkward|crickets|no reply)\b/gi], ['rimshot', /\b(lol|lmao|jk|haha\w*|get it)\b/gi], ['ding', /\b(idea|eureka|aha|solved)\b/gi], ['horn', /\b(let'?s go+|hype|lit|w{3,})\b/gi], ['fart', /\bfart\w*\b/gi], ['knock', /\b(knock knock|who'?s there)\b/gi]];
+const SONGS = [['Runaway', 'Kanye West', 'Bm5iA4Zupek', /\brunaway\b/gi], ['Dancing Queen', 'ABBA', 'xFrGuyw1V8s', /\b(abba|dancing queen)\b/gi], ['Mamma Mia', 'ABBA', 'unfzfe8f9NI', /\bmamma mia\b/gi], ['Thriller', 'Michael Jackson', 'sOnqjkJTMaA', /\bthriller\b/gi], ['Never Gonna Give You Up', 'Rick Astley', 'dQw4w9WgXcQ', /\bnever gonna\b/gi], ['Hello', 'Adele', 'YQHsXMglC9A', /\badele\b/gi], ['All Star', 'Smash Mouth', 'L_jWHffIx5E', /\b(shrek|all star)\b/gi], ['Mr. Brightside', 'The Killers', 'gGdGFtwCNBE', /\bbrightside\b/gi], ['Take On Me', 'a-ha', 'djV11Xbc914', /\btake on me\b/gi], ['Toxic', 'Britney Spears', 'LOZuxwVk7TU', /\btoxic\b/gi], ['Eye of the Tiger', 'Survivor', 'btPJPFnesV4', /\beye of the tiger\b/gi], ['The Final Countdown', 'Europe', '9jK-NcRmVcw', /\bcountdown\b/gi], ['Bohemian Rhapsody', 'Queen', 'fJ9rUzIMcZQ', /\bbohemian\b/gi]];
+
+let ac, E, val = '', notes = [], mood = 'neutral', lastKey = 0, pause, idle, quiet, muted = false, log = [], t0 = 0, robot = 0, shake = 0, beat = 0, counts = {}, prev = 5;
+const HOLIDAY = [['newyear', /\b(new year'?s?|auld lang syne|nye|resolutions?|2027)\b/i], ['xmas', /\b(christmas|xmas|santa|merry|jingle|ho ho ho|reindeer|snowman|mistletoe)\b/i]];
+const now = () => ac ? ac.currentTime + .01 : 0;
+const terminal = s => /[.!?…]["')\]]*\s*$/.test(s) && !/\.\.\.\s*$/.test(s);
+function wake() {
+  if (!ac) { try { ac = new (window.AudioContext || webkitAudioContext)(); E = Score.Engine(ac, ac.destination); E.load(window.SAMPLES); if (muted) E.mute(true, 0); setInterval(() => E.run(ac.currentTime, ac.currentTime + .16), 40); } catch { return; } }
+  if (ac.state !== 'running') ac.resume();
+}
+function setMood(k, at) {
+  if (at !== undefined && notes[at]) notes[at].mark = k;
+  if (k === mood) return; mood = k; E?.setMood(k); shake = 1;
+  document.documentElement.style.setProperty('--bg', LOOK[k][0]); document.documentElement.style.setProperty('--ink', LOOK[k][1]);
+}
+// The mood of the sentence being written. Unsure means the music stays where it is.
+function feel(settled) {
+  const parts = [...val.matchAll(/[^.!?\n]+[.!?\n]*/g)].filter(m => /\w/.test(m[0])), m = parts[parts.length - 1]; if (!m) return setMood('neutral');
+  const s = settled ? m[0] : m[0].replace(/[\w']+$/, ''); if (!/\w/.test(s) || (!settled && mood !== 'neutral' && s.trim().split(/\s+/).length < 2)) return;
+  const h = HOLIDAY.find(x => x[1].test(s)), [k, p] = h ? [h[0], 1] : Mood.best(Mood.read(window.MOOD_MODEL, s)); if (p < .5 || k === mood) return; if (h) beat = 0;
+  let i = m.index + m[0].trimEnd().length - 1; while (i > m.index && /\S/.test(val[i - 1])) i--; setMood(k, i);
+}
+function triggers(settled, silent) {
+  const s = settled ? val : val.replace(/[\w']+$/, ''); let song;
+  for (const [k, re] of FX) { const n = (s.match(re) || []).length; if (n > (counts[k] || 0) && !silent && ac) E.sfx(k, now()); if (n || settled || s.length < (counts._ || 0)) counts[k] = n; }
+  for (const x of SONGS) { const n = (s.match(x[3]) || []).length; if (n > (counts[x[2]] || 0)) song = x; if (deck.on === x && !(val.match(x[3]) || []).length) deck.stop(); counts[x[2]] = n; }
+  counts._ = s.length; if (song && !silent) deck.play(song);
+}
+function change() {
+  const v = box.value; if (v === val) return; wake(); const t = now();
+  let a = 0; while (a < v.length && a < val.length && v[a] === val[a]) a++;
+  let b = 0; while (b < v.length - a && b < val.length - a && v[v.length - 1 - b] === val[val.length - 1 - b]) b++;
+  const gone = notes.slice(a, val.length - b), add = v.slice(a, v.length - b), was = val; val = v;
+  if (t0) log.push([performance.now() - t0, v]); else { t0 = performance.now(); log = [[0, v]]; }
+  if (log.length > 6000) log.shift();
+  const fresh = [...Array(add.length).keys()].map(i => { const c = add[i]; if (!/[\p{L}\p{N}]/u.test(c)) return {}; const tune = Score.MOODS[mood].tune; if (tune) return { d: tune[beat++ % tune.length], step: true, born: performance.now() }; let d = Math.abs(prev + (c.toLowerCase().codePointAt(0) * 5 % 7) - 3); if (d > 9) d = 18 - d; prev = d; return { d, born: performance.now() }; });
+  notes.splice(a, gone.length, ...fresh); shake = Math.min(1, shake + .25);
+  if (E) {
+    if (add.length) { E.type(t); const last = [...fresh].reverse().find(n => n.d !== undefined); if (last) E.key(last.d, t); }
+    else if (gone.length) { E.rewind(t); beat = Math.max(0, beat - gone.filter(n => n.step).length); const hit = gone.filter(n => n.d !== undefined && !!n.step === !!Score.MOODS[mood].tune).slice(-3); hit.forEach((n, i) => E.key(n.d, t + i * .05, true)); }
+  }
+  layout();
+  if (!v.trim()) { E?.silence(t); setMood('neutral'); triggers(true, true); prev = 5; }
+  else {
+    const edge = /[\s.,!?;:…]$/.test(v); if (edge && add) feel(false); // while deleting, the mood waits for a pause, so the page never flickers
+    triggers(false, !add);
+    if (add && terminal(v) && !terminal(was)) { feel(true); E?.setMood(mood); E?.resolve(t); }
+  }
+  clearTimeout(pause); clearTimeout(idle); clearTimeout(quiet);
+  if (v.trim()) {
+    pause = setTimeout(() => { feel(true); triggers(true, !add); }, 420);
+    idle = setTimeout(() => { if (!E) return; if (add && !terminal(val)) { E.hold(now()); quiet = setTimeout(() => E.silence(now()), 7000); } else E.silence(now()); }, terminal(v) ? 3200 : 1700);
+  }
+  $('again').disabled = log.length < 4 || !!robot;
+}
+
+/* songs: YouTube's own player, loaded only when a song word is typed */
+const deck = { on: null, player: null, ready: null,
+  play(x) {
+    this.on = x; $('song').textContent = `${x[0]}, ${x[1]}`; $('deck').hidden = false; E?.duck(true, now()); $('say').textContent = `Playing ${x[0]}. Type another song to switch.`;
+    this.ready = this.ready || new Promise((ok, no) => { window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = no; document.head.append(s); setTimeout(no, 7000); });
+    this.ready.then(() => { if (this.on !== x) return; if (this.player?.loadVideoById) this.player.loadVideoById(x[2]);
+      else this.player = new YT.Player('yt', { width: 300, height: 200, videoId: x[2], playerVars: { autoplay: 1, playsinline: 1 }, events: { onReady: e => { e.target.setVolume(muted ? 0 : 70); e.target.loadVideoById(this.on ? this.on[2] : x[2]); }, onError: () => this.fail(x), onStateChange: e => e.data === 0 && this.stop() } }); }, () => { this.ready = null; this.fail(x); });
+  },
+  fail(x) { if (this.on !== x) return; this.stop(); $('say').textContent = `“${x[0]}” can’t play here. Songs need YouTube, which this page isn’t allowed to load.`; },
+  stop() { if (!this.on) return; this.on = null; this.player?.stopVideo?.(); $('deck').hidden = true; E?.duck(false, now()); $('say').textContent = 'Back to your own score.'; },
+};
+$('stop').onclick = () => deck.stop();
+
+/* the sheet */
+const FALL = { xmas: 1, newyear: 1 }; // snow, and gold confetti going up
+const cv = $('sheet'), g = cv.getContext('2d'); let W = 0, H = 0, D = 1, pos = [], row = 158, size = 56, padL = 96;
+function layout() {
+  mirror.textContent = val + '\u200b'; const node = mirror.firstChild, r = document.createRange(), base = mirror.getBoundingClientRect(); pos = [];
+  for (let i = 0; i < val.length; i++) { if (notes[i]?.d === undefined && !notes[i]?.mark) { pos.push(null); continue; } r.setStart(node, i); r.setEnd(node, i + 1); const q = r.getBoundingClientRect(); pos.push([q.left - base.left + q.width / 2, Math.round((q.top + q.height / 2 - base.top + mirror.scrollTop - size * .7) / row - .5)]); }
+}
+function resize() {
+  const q = $('page').getBoundingClientRect(); if (q.width === W && q.height === H) return; W = q.width; H = q.height; D = Math.min(devicePixelRatio || 1, 2); cv.width = W * D; cv.height = H * D;
+  const s = getComputedStyle(document.documentElement); row = parseFloat(s.getPropertyValue('--row')); size = parseFloat(s.getPropertyValue('--size')); padL = parseFloat(s.getPropertyValue('--pad')); layout();
+}
+function draw(ms) {
+  requestAnimationFrame(draw); resize(); shake *= .955;
+  g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H); const ink = getComputedStyle(document.body).color; g.strokeStyle = g.fillStyle = ink;
+  const gap = size * .235, top = r => r * row + row * .05 + size * .7 - box.scrollTop, R = gap * .62, amp = calm ? 0 : shake * gap * .42;
+  const wob = (x, l, y) => amp < .05 ? y : y + Math.sin(x * .021 + l * 1.7 + ms * .03) * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 20) / (W - 40)))) * amp;
+  if (FALL[mood] && !calm) { g.globalAlpha = .85; for (let i = 0; i < 70; i++) { const v = .03 + (i % 7) * .009, x = ((i * 197.3) % W + Math.sin(ms * .0006 + i) * 22 + W) % W, y = (i * 91.7 + ms * v) % (H + 20) - 10, z = 1.6 + i % 4; if (mood === 'xmas') { g.beginPath(); g.arc(x, y, z, 0, 7); g.fill(); } else { g.save(); g.translate(x, H - y); g.rotate(ms * .002 + i); g.fillRect(-z, -z * .5, z * 2, z); g.restore(); } } g.globalAlpha = 1; }
+  const lastRow = Math.max(0, ...pos.map(p => p ? p[1] : 0));
+  for (let r = 0; r <= lastRow; r++) { const y0 = top(r); if (y0 > H || y0 < -row) continue; g.lineWidth = 1.1; g.globalAlpha = .75;
+    for (let l = 0; l < 5; l++) { g.beginPath(); for (let x = 20; x <= W - 20; x += 14) g[x === 20 ? 'moveTo' : 'lineTo'](x, wob(x, l, y0 + l * gap)); g.stroke(); }
+    g.globalAlpha = 1; clef(26, y0, gap); }
+  const Y = (n, r) => top(r) + 4 * gap + gap / 2 - (n.step ? n.d : [0, 1, 2, 4, 5, 7, 8, 9, 11, 12][n.d]) * gap / 2; // two staff steps per line, D4 just under the staff
+  let i = 0; while (i < val.length) {
+    if (!pos[i] || notes[i].d === undefined) { i++; continue; }
+    let j = i; const r = pos[i][1]; while (j + 1 < val.length && pos[j + 1] && notes[j + 1].d !== undefined && pos[j + 1][1] === r) j++;
+    const ys = []; for (let k = i; k <= j; k++) ys.push(Y(notes[k], r)); const up = ys.reduce((a, b) => a + b) / ys.length > top(r) + 2 * gap, dir = up ? -1 : 1, sx = up ? R * .92 : -R * .92, stem = gap * 2.6;
+    let y1 = ys[0] + dir * stem, y2 = ys[ys.length - 1] + dir * stem; const n = ys.length - 1; if (Math.abs(y2 - y1) > gap * 1.4) y2 = y1 + Math.sign(y2 - y1) * gap * 1.4;
+    let push = 0; ys.forEach((y, k) => { const b = y1 + (y2 - y1) * (n ? k / n : 0), need = y + dir * gap * 1.7; push = up ? Math.min(push, need - b) : Math.max(push, need - b); }); y1 += push; y2 += push;
+    for (let k = i; k <= j; k++) { const x = pos[k][0], y = ys[k - i], age = (ms - notes[k].born) / 260, s = calm || age > 1 ? 1 : 1 + 1.1 * (1 - age) * (1 - age), b = y1 + (y2 - y1) * (n ? (k - i) / n : 0);
+      g.beginPath(); g.ellipse(x, y, R * 1.12 * s, R * .8 * s, -.36, 0, 7); g.fill(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + sx, y); g.lineTo(x + sx, b); g.stroke();
+    }
+    if (n) { g.lineWidth = gap * .5; g.beginPath(); g.moveTo(pos[i][0] + sx - .75, y1 - dir * gap * .25); g.lineTo(pos[j][0] + sx + .75, y2 - dir * gap * .25); g.stroke(); }
+    else { g.lineWidth = 1.8; g.beginPath(); g.moveTo(pos[i][0] + sx, y1); g.quadraticCurveTo(pos[i][0] + sx + gap, y1 - dir * gap, pos[i][0] + sx + gap * .8, y1 - dir * gap * 2); g.stroke(); }
+    i = j + 1;
+  }
+  g.font = `italic 400 ${size * .52}px "Old Standard TT",Georgia,serif`; g.textBaseline = 'alphabetic';
+  const marks = []; notes.forEach((n, k) => { if (n.mark && pos[k]) marks.push([pos[k][0] - size * .2, top(pos[k][1]) + row * .45 + size * 1.08, LOOK[n.mark][2]]); });
+  const kept = []; for (const [x, y, s] of marks) { const w = g.measureText(s).width, X = Math.min(x, W - 20 - w); while (kept.length && kept[kept.length - 1][1] === y && X < kept[kept.length - 1][3] + 14) kept.pop(); kept.push([X, y, s, X + w]); } for (const [x, y, s] of kept) g.fillText(s, x, y);
+}
+function clef(x, y, s) { // a drawn treble clef, so no font has to have one
+  g.save(); g.translate(x, y); g.scale(s, s); g.lineWidth = .3; g.lineCap = 'round'; g.beginPath(); g.moveTo(1.35, 3.1); g.bezierCurveTo(1, 2.2, 2.4, 1.95, 2.55, 3); g.bezierCurveTo(2.7, 4.2, .2, 4.4, .05, 2.8); g.bezierCurveTo(-.05, 1.3, 2.1, .7, 2, -1); g.bezierCurveTo(1.95, -1.9, 1.25, -1.5, 1.15, -.4); g.lineTo(1.75, 4.9); g.bezierCurveTo(1.85, 5.9, .7, 6, .6, 5.3); g.stroke(); g.beginPath(); g.arc(.75, 5.2, .28, 0, 7); g.fill(); g.restore();
+}
+
+/* hands-free typing, for the examples and for playback */
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function perform(steps) {
+  const me = ++robot; $('again').disabled = true; wake(); box.readOnly = true;
+  for (const [ms, v] of steps) { await wait(ms); if (me !== robot) return; box.value = v; box.scrollTop = 1e6; change(); }
+  if (me === robot) { robot = 0; box.readOnly = false; $('again').disabled = false; box.focus({ preventScroll: true }); box.setSelectionRange(val.length, val.length); }
+}
+const script = (...parts) => { const out = []; let v = ''; for (const p of parts) { if (typeof p === 'number') out.push([p, v]); else if (p === '<') while (v) { v = v.slice(0, -1); out.push([48, v]); } else for (const c of p) { v += c; out.push([c === ' ' ? 95 : 62 + (v.length * 37 % 60), v]); } } return out; };
+const TRIES = { 'Say merry Christmas': ['merry christmas to everyone except my boss', 900, ', ho ho ho'], 'Toast the new year': ['happy new year, this is the year I finally go to the gym', 1600, '<', 500, 'lol '], 'Text the ex': ['hey... i miss you so much', 2600, '<', 900, 'happy birthday'], 'Answer that email': ['Per my last email, the deadline was FRIDAY.'], 'Get called in': ['hey can we talk?', 1500, ' I got the job!!'], 'Say bruh': ['bruh ', 900, 'I lost my passport the flight is in ten minutes ', 700, 'wait what ', 900, 'found it lol'] };
+const reset = () => { clearTimeout(pause); clearTimeout(idle); clearTimeout(quiet); deck.stop(); box.value = ''; change(); log = []; t0 = 0; };
+$('tries').innerHTML = Object.keys(TRIES).map(k => `<button>${k}</button>`).join('');
+$('tries').onclick = e => { const k = e.target.textContent; if (!TRIES[k] || e.target.tagName !== 'BUTTON') return; wake(); reset(); perform(script(...TRIES[k])); };
+$('again').onclick = () => { const l = log.map((x, i) => [i ? Math.min(2600, x[0] - log[i - 1][0]) : 0, x[1]]); reset(); perform(l); };
+$('mute').onclick = e => { muted = !muted; e.target.textContent = muted ? 'Unmute' : 'Mute'; e.target.setAttribute('aria-pressed', muted); E?.mute(muted, now()); deck.player?.setVolume?.(muted ? 0 : 70); };
+box.addEventListener('input', () => { if (robot) return; change(); });
+box.addEventListener('pointerdown', () => { if (robot) { robot = 0; box.readOnly = false; $('again').disabled = false; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !deck.on) E?.silence(now()); });
+document.fonts?.load('40px "Old Standard TT"').then(layout).catch(() => {});
+resize(); requestAnimationFrame(draw); if (!('ontouchstart' in window)) box.focus();
+window.__page = { perform, get mood() { return mood; }, get state() { return E?.state; }, get song() { return deck.on?.[0] || null; }, get playing() { return deck.player?.getPlayerState?.(); }, get notes() { return notes.filter(n => n.d !== undefined).length; }, TRIES, script, get robot() { return robot; }, get sounds() { return E?.loaded; } };
+}
+</script>
+</body>
+</html>
