@@ -96,8 +96,8 @@
     ['bad guy', 'Billie Eilish', 'DyDfgMOUjCI', 'bad guy, billie eilish'], ['Espresso', 'Sabrina Carpenter', '51zjlMhdSTE', 'espresso, sabrina carpenter, thats that me'], ['Blinding Lights', 'The Weeknd', 'fHI8X4OXluQ', 'blinding lights, the weeknd'], ['Africa', 'Toto', 'aCFLgavufaY', 'africa, toto, bless the rains'],
   ].map(([title, artist, id, w]) => ({ title, artist, id, words: w.split(', ') }));
 
-  // Around these, no joke sounds at all.
-  const HUSH = /\b(die[ds]?|dying|dead|deaths?|funeral|passed away|passing|cancer|suicid\w*|kill (myself|himself|herself|themsel\w+)|end it all|self harm|miscarr\w+|stillborn|hospice|overdos\w+|grief|grieving|rest in peace|rape[ds]?|abus\w+|assault\w*|chemo\w*|tumou?rs?|diagnos\w+|terminal(ly)? ill|stroke|heart attack|icu|life support|terroris\w+|shooting|car (crash|accident|wreck)|abortion|bereave\w+)\b/i;
+  // Dark jokes are fine here. These few stay quiet, because someone typing them may mean it.
+  const HUSH = /\b(suicid\w*|kill (myself|himself|herself|themsel\w+)|end it all|end my life|want to die|self harm|cut(ting)? myself|rape[ds]?|raping|molest\w*|miscarr\w+|stillborn)\b/i;
   const clean = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’‘]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const map = new Map();
   for (const [sound, list] of Object.entries(SOUNDS)) for (const w of list.split(', ')) if (!map.has(w)) map.set(w, { sound });

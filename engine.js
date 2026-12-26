@@ -19,7 +19,9 @@
   };
   const DIATONIC = [0, 2, 4, 5, 7, 9, 11];
   // Scales a person can pick instead of the mood's own. Each has a fifth, so an open fifth fits under all of them.
-  const SCALES = { major: MAJ, minor: MIN, blues: [0, 3, 5, 6, 7, 10], japanese: [0, 2, 3, 7, 8], 'middle eastern': [0, 1, 4, 7, 8], spooky: HAR };
+  const SCALES = { major: MAJ, minor: MIN, blues: [0, 3, 5, 6, 7, 10], japanese: [0, 2, 3, 7, 8], 'middle eastern': [0, 1, 4, 7, 8], spooky: HAR, holiday: DIATONIC };
+  // Four public domain carols end to end, as steps up from D: Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Auld Lang Syne.
+  const CAROLS = [...MOODS.xmas.tune, 4, 3, 2, 1, 0, 1, 2, 0, 1, 2, 3, 1, 2, 1, 0, -1, 0, 4, 3, 2, 1, 0, 1, 2, 0, 1, 2, 3, 1, 2, 1, 0, -1, 0, -3, 0, 0, 1, 0, -1, -2, -2, -2, 1, 1, 2, 1, 0, -1, -3, -3, 2, 2, 3, 2, 1, 0, -2, -3, -3, -2, 1, -1, 0, ...MOODS.newyear.tune];
   const OPEN = [[50, 57, 62, 69], [50, 57, 62, 69], [45, 57, 62, 69], [50, 57, 62, 69]];
   function Engine(ac, out) {
     const bus = ac.createGain(), tone = ac.createBiquadFilter(), comp = ac.createDynamicsCompressor(), wet = ac.createConvolver(), send = ac.createGain(), master = ac.createGain();
@@ -73,6 +75,7 @@
       if (mood === 'romance') { if (s % 2 === 0) P('piano', c[[0, 1, 2, 3, 2, 3, 1, 2][s / 2]] + (s > 7 ? 12 : 0), .42); if (s === 0 || s === 10) V.violin(snap([78, 74, 76, 73][bar % 4] + (s ? 3 - bar % 2 : 0)), t, .75 * e, music, false, dur * (s ? 6 : 10)); }
       if (mood === 'sad') { if ([0, 4, 6, 8, 12].includes(s)) P('piano', c[{ 0: 0, 4: 2, 6: 3, 8: 1, 12: 2 }[s]] + (s === 6 ? 12 : 0), .55); if (s === 0) V.violin(c[2] - 0, t, .6, music, false, long * .9); }
       if (mood === 'panic') { P('pizz', c[[0, 1, 2, 1, 3, 1, 2, 1][s % 8]] + 12, s % 4 ? .5 : .85); if (s % 4 === 0) hiss(t, .22, .03, 4200); if (s % 8 === 0) drum(t, .5, 50, .25); if (s === 8 && bar % 2) P('stab', 63, .9); }
+      if (own === 'holiday' && mood !== 'xmas' && s % 4 === 0) { hiss(t, .15, .09, 7800, 'highpass'); hiss(t + .05, .07, .06, 9000, 'highpass'); }
       if (mood === 'xmas') { if (s % 2 === 0) { hiss(t, s % 4 ? .1 : .2, .09, 7800, 'highpass'); hiss(t + .045, .08, .06, 9000, 'highpass'); } if (s % 8 === 0) P('pizz', c[0] - (s ? 5 : 0), .9); if (s % 8 === 4) P('pizz', c[1], .5); }
       if (mood === 'newyear') { if (s === 0) { drum(t, .4 * e, 60, .8); hiss(t, .1, 1.4, 6000, 'highpass'); } if (s === 8) drum(t, .25 * e, 70, .5); if (s % 4 === 0) P('piano', c[s / 4], .4); }
       if (mood === 'playful') { if (s % 8 === 0) P('pizz', c[0] - 12 + (s ? 7 : 0), 1); if (s % 8 === 4) { P('pizz', c[2], .6); P('pizz', c[3], .6); } if ([2, 6, 7, 11, 14].includes(s)) P('bell', c[1 + s % 3] + 12, .45); }
@@ -133,7 +136,7 @@
       get mood() { return mood; }, get state() { return state; },
       setMood(k) { want = k; },
       setKey(semitones, scale) { shift = semitones; own = SCALES[scale] ? scale : null; },
-      key(deg, t, back) { const m = MOODS[want], sc = scaleOf(m), n = m.tune ? tuneNote(deg) : 62 + 12 * Math.floor(deg / sc.length) + sc[deg % sc.length]; V[m.lead](n, t, back ? .8 : .75, bus, back); return n; },
+      key(deg, t, back) { const m = MOODS[want], sc = scaleOf(m), n = m.tune || own === 'holiday' ? tuneNote(deg) : 62 + 12 * Math.floor(deg / sc.length) + sc[deg % sc.length]; V[own === 'holiday' && m.lead === 'low' ? 'piano' : m.lead](n, t, back ? .8 : .75, bus, back); return n; },
       type(t) { energy = Math.min(1, energy + .09); if (state !== 'play') { if (state !== 'play' && next < t) { next = t; step = 0; } state = 'play'; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(1, t, .03); tone.frequency.cancelScheduledValues(t); tone.frequency.setTargetAtTime(14000, t, .05); } },
       rewind(t) { state = 'rewind'; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(.0, t, .05); tone.frequency.setTargetAtTime(1500, t, .08); energy *= .9; },
       hold(t) { if (state === 'hang') return; state = 'hang'; heldAt = t; tone.frequency.setTargetAtTime(14000, t, .05); music.gain.setTargetAtTime(1, t, .05); const min = ['sad', 'anger', 'panic', 'ominous'].includes(mood); strings(own ? [45, 57, 62, 69] : [45, 57, 62, 64, 69], t, 7, .5, min ? 1100 : 1900, 9); },
@@ -153,5 +156,5 @@
     };
     return api;
   }
-  root.Score = { Engine, MOODS, SCALES };
+  root.Score = { Engine, MOODS, SCALES, CAROLS };
 })(typeof module === 'object' ? module.exports : window);

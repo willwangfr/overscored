@@ -10,7 +10,7 @@ Type anything. It gets a movie score.
 - About 1150 words and phrases set something off: sound effects, bleeps for swearing, and 48 songs. They live in plain lists in `triggers.js`, so adding one is a one-line pull request.
 - Add your own sounds: name a file after the word that should play it. They stay in your browser.
 - Pick a key and a scale, or let the scale follow the mood.
-- Joke sounds switch off around words like "funeral".
+- From December 1 to January 2 the page dresses up, and every letter plays a carol whatever the mood.
 - "merry christmas" and "happy new year" let your typing play the tune.
 
 ## How it works
