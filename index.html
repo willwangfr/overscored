@@ -125,10 +125,10 @@ function change() {
 /* songs: YouTube's own player, loaded only when a song word is typed */
 const deck = { on: null, player: null, ready: null,
   play(x) {
-    this.on = x; $('song').textContent = `${x[0]}, ${x[1]}`; $('deck').hidden = false; E?.duck(true, now()); $('say').textContent = `Playing ${x[0]}. Type another song to switch.`;
+    this.on = x; $('song').textContent = `${x[0]}, ${x[1]}`; $('deck').hidden = false; E?.duck(true, now()); $('say').textContent = `Loading ${x[0]}. YouTube may play an ad first.`;
     this.ready = this.ready || new Promise((ok, no) => { window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = no; document.head.append(s); setTimeout(no, 7000); });
     this.ready.then(() => { if (this.on !== x) return; if (this.player?.loadVideoById) this.player.loadVideoById(x[2]);
-      else this.player = new YT.Player('yt', { width: 300, height: 200, videoId: x[2], playerVars: { autoplay: 1, playsinline: 1 }, events: { onReady: e => { e.target.setVolume(muted ? 0 : 70); e.target.loadVideoById(this.on ? this.on[2] : x[2]); }, onError: () => this.fail(x), onStateChange: e => e.data === 0 && this.stop() } }); }, () => { this.ready = null; this.fail(x); });
+      else this.player = new YT.Player('yt', { width: 300, height: 200, videoId: x[2], playerVars: { autoplay: 1, playsinline: 1 }, events: { onReady: e => { e.target.setVolume(muted ? 0 : 70); e.target.loadVideoById(this.on ? this.on[2] : x[2]); }, onError: () => this.fail(x), onStateChange: e => { if (e.data === 1 && this.on) $('say').textContent = `Playing ${this.on[0]}. Type another song to switch.`; if (e.data === 0) this.stop(); } } }); }, () => { this.ready = null; this.fail(x); });
   },
   fail(x) { if (this.on !== x) return; this.stop(); $('say').textContent = `“${x[0]}” can’t play here. Songs need YouTube, which this page isn’t allowed to load.`; },
   stop() { if (!this.on) return; this.on = null; this.player?.stopVideo?.(); $('deck').hidden = true; E?.duck(false, now()); $('say').textContent = 'Back to your own score.'; },
@@ -136,6 +136,7 @@ const deck = { on: null, player: null, ready: null,
 $('stop').onclick = () => deck.stop();
 
 /* the sheet */
+const scatter = i => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5; return v - Math.floor(v); };
 const FALL = { xmas: 1, newyear: 1 }; // snow, and gold confetti going up
 const cv = $('sheet'), g = cv.getContext('2d'); let W = 0, H = 0, D = 1, pos = [], row = 158, size = 56, padL = 96;
 function layout() {
@@ -151,7 +152,7 @@ function draw(ms) {
   g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H); const ink = getComputedStyle(document.body).color; g.strokeStyle = g.fillStyle = ink;
   const gap = size * .235, top = r => r * row + row * .05 + size * .7 - box.scrollTop, R = gap * .62, amp = calm ? 0 : shake * gap * .42;
   const wob = (x, l, y) => amp < .05 ? y : y + Math.sin(x * .021 + l * 1.7 + ms * .03) * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - 20) / (W - 40)))) * amp;
-  if (FALL[mood] && !calm) { g.globalAlpha = .85; for (let i = 0; i < 70; i++) { const v = .03 + (i % 7) * .009, x = ((i * 197.3) % W + Math.sin(ms * .0006 + i) * 22 + W) % W, y = (i * 91.7 + ms * v) % (H + 20) - 10, z = 1.6 + i % 4; if (mood === 'xmas') { g.beginPath(); g.arc(x, y, z, 0, 7); g.fill(); } else { g.save(); g.translate(x, H - y); g.rotate(ms * .002 + i); g.fillRect(-z, -z * .5, z * 2, z); g.restore(); } } g.globalAlpha = 1; }
+  if (FALL[mood] && !calm) { g.globalAlpha = .85; for (let i = 0; i < 70; i++) { const v = .03 + (i % 7) * .009, x = (scatter(i) * W + Math.sin(ms * .0006 + i) * 22 + W) % W, y = (scatter(i + 99) * H + ms * v) % (H + 20) - 10, z = 1.6 + i % 4; if (mood === 'xmas') { g.beginPath(); g.arc(x, y, z, 0, 7); g.fill(); } else { g.save(); g.translate(x, H - y); g.rotate(ms * .002 + i); g.fillRect(-z, -z * .5, z * 2, z); g.restore(); } } g.globalAlpha = 1; }
   const lastRow = Math.max(0, ...pos.map(p => p ? p[1] : 0));
   for (let r = 0; r <= lastRow; r++) { const y0 = top(r); if (y0 > H || y0 < -row) continue; g.lineWidth = 1.1; g.globalAlpha = .75;
     for (let l = 0; l < 5; l++) { g.beginPath(); for (let x = 20; x <= W - 20; x += 14) g[x === 20 ? 'moveTo' : 'lineTo'](x, wob(x, l, y0 + l * gap)); g.stroke(); }
